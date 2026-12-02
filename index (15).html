@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitTrack / PulseRoute — Трекер Активності</title>
+    <!-- Leaflet CSS (Карти) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- Шапка сайту та Навігація -->
+    <header class="navbar" id="navbar" style="display: none;">
+        <div class="logo">FitTrack <span>/ PulseRoute</span></div>
+        <button class="hamburger" id="hamburger-btn" aria-label="Меню">☰</button>
+        <nav class="nav-links" id="nav-links">
+            <button class="nav-btn active" data-target="screen-dashboard">Дашборд</button>
+            <button class="nav-btn" data-target="screen-feed">Тренування</button>
+            <button class="nav-btn btn-primary" data-target="screen-add">+ Додати</button>
+            <button class="nav-btn" data-target="screen-profile">Профіль</button>
+        </nav>
+    </header>
+
+    <main class="container">
+
+        <!-- 1. ЕКРАН АВТОРИЗАЦІЇ -->
+        <section id="screen-auth" class="screen active">
+            <div class="auth-card">
+                <h2>FitTrack</h2>
+                <p class="auth-subtitle">Ваш особистий спортивний трекер</p>
+                <div class="auth-tabs">
+                    <button class="tab-btn active" id="tab-login">Увійти</button>
+                    <button class="tab-btn" id="tab-register">Зареєструватися</button>
+                </div>
+                <form id="auth-form">
+                    <div class="form-group" id="group-username" style="display: none;">
+                        <label for="auth-username">Ім'я користувача</label>
+                        <input type="text" id="auth-username" placeholder="Олексій">
+                    </div>
+                    <div class="form-group">
+                        <label for="auth-email">Email</label>
+                        <input type="email" id="auth-email" placeholder="user@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="auth-password">Пароль (мін. 6 символів)</label>
+                        <input type="password" id="auth-password" placeholder="••••••••" minlength="6" required>
+                    </div>
+                    <button type="submit" class="btn btn-block" id="auth-submit-btn">Увійти</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- 2. ДАШБОРД -->
+        <section id="screen-dashboard" class="screen">
+            <div class="page-header">
+                <h1>Головна панель</h1>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="card metric-card">
+                    <span class="metric-title">Дистанція за тиждень</span>
+                    <span class="metric-value" id="dash-distance">0.0 <small>км</small></span>
+                </div>
+                <div class="card metric-card">
+                    <span class="metric-title">Загальний час</span>
+                    <span class="metric-value" id="dash-time">0г 0хв</span>
+                </div>
+                <div class="card metric-card">
+                    <span class="metric-title">Кількість тренувань</span>
+                    <span class="metric-value" id="dash-count">0</span>
+                </div>
+                <div class="card metric-card">
+                    <span class="metric-title">Набір висоти</span>
+                    <span class="metric-value" id="dash-elevation">0 <small>м</small></span>
+                </div>
+            </div>
+
+            <div class="card goal-card">
+                <div class="goal-header">
+                    <span>Тижнева ціль: <strong id="goal-text">0.0 / 0 км</strong></span>
+                    <span id="goal-percent">0%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" id="goal-progress" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h3>Активність за тиждень</h3>
+                    <canvas id="weeklyChart"></canvas>
+                </div>
+                <div class="card">
+                    <h3>Останні тренування</h3>
+                    <div class="activity-list" id="recent-activities"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. СПИСОК ТРЕНУВАНЬ -->
+        <section id="screen-feed" class="screen">
+            <div class="page-header">
+                <h1>Історія тренувань</h1>
+                <div class="filter-bar">
+                    <button class="filter-btn active" data-filter="all">Усі</button>
+                    <button class="filter-btn" data-filter="running">Біг</button>
+                    <button class="filter-btn" data-filter="cycling">Велоспорт</button>
+                </div>
+            </div>
+            <div class="activity-feed-grid" id="feed-list"></div>
+        </section>
+
+        <!-- 4. ФОРМА ДОДАВАННЯ ТРЕНУВАННЯ -->
+        <section id="screen-add" class="screen">
+            <div class="card form-card">
+                <h2>Додати нове тренування</h2>
+                <div class="add-tabs">
+                    <button class="tab-btn active" id="add-tab-manual">Ручний ввід</button>
+                    <button class="tab-btn" id="add-tab-route">📍 За маршрутом</button>
+                    <button class="tab-btn" id="add-tab-gpx">Завантажити GPX</button>
+                </div>
+
+                <!-- Таб 1: Ручне введення -->
+                <form id="form-manual-add">
+                    <div class="form-group">
+                        <label for="manual-title">Назва тренування</label>
+                        <input type="text" id="manual-title" placeholder="Ранковий біг" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="manual-type">Тип активності</label>
+                        <select id="manual-type">
+                            <option value="running">🏃‍♂️ Біг</option>
+                            <option value="cycling">🚴‍♂️ Велоспорт</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="manual-distance">Дистанція (км)</label>
+                            <input type="number" step="0.01" min="0.01" id="manual-distance" placeholder="10.5" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="manual-duration">Тривалість (хвилин)</label>
+                            <input type="number" min="1" id="manual-duration" placeholder="45" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="manual-elevation">Набір висоти (м)</label>
+                            <input type="number" min="0" id="manual-elevation" placeholder="120">
+                        </div>
+                        <div class="form-group">
+                            <label for="manual-date">Дата</label>
+                            <input type="date" id="manual-date" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-block">Зберегти тренування</button>
+                </form>
+
+                <!-- Таб 2: Автоматичний розрахунок за містами -->
+                <form id="form-route-add" style="display: none;">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="route-from">Звідки (населений пункт)</label>
+                            <input type="text" id="route-from" placeholder="Наприклад: Львів" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="route-to">Куди (населений пункт)</label>
+                            <input type="text" id="route-to" placeholder="Наприклад: Стрий" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="route-type">Тип активності</label>
+                        <select id="route-type">
+                            <option value="cycling">🚴‍♂️ Велоспорт</option>
+                            <option value="running">🏃‍♂️ Біг</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="route-duration">Тривалість у русі (хвилин)</label>
+                            <input type="number" min="1" id="route-duration" placeholder="90" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="route-date">Дата</label>
+                            <input type="date" id="route-date" required>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-block" id="btn-calc-route" style="margin-bottom: 10px;">🔍 Розрахувати маршрут</button>
+                    <div id="route-result" style="display: none; background: #eff6ff; padding: 12px; border-radius: 8px; margin-bottom: 15px; font-size: 0.95rem;"></div>
+                    <button type="submit" class="btn btn-block" id="btn-save-route" style="display: none;">Зберегти тренування</button>
+                </form>
+
+                <!-- Таб 3: GPX -->
+                <div id="form-gpx-add" style="display: none;">
+                    <div class="form-group">
+                        <label for="gpx-type">Тип активності для GPX</label>
+                        <select id="gpx-type">
+                            <option value="running">🏃‍♂️ Біг</option>
+                            <option value="cycling">🚴‍♂️ Велоспорт</option>
+                        </select>
+                    </div>
+                    <div class="dropzone" id="gpx-dropzone">
+                        <p>Перетягніть сюди <strong>.gpx</strong> файл або натисніть для вибору</p>
+                        <input type="file" id="gpx-file-input" accept=".gpx" style="display: none;">
+                    </div>
+                    <div id="gpx-status" class="gpx-status" style="margin-top: 15px; text-align: center; font-weight: 500;"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. ДЕТАЛІ ТРЕНУВАННЯ -->
+        <section id="screen-details" class="screen">
+            <button class="btn btn-secondary" id="btn-back-feed">← Назад до списку</button>
+            <div class="page-header" style="margin-top: 15px;">
+                <h1 id="detail-title">Заголовок тренування</h1>
+                <span class="badge" id="detail-type">Біг</span>
+            </div>
+
+            <div class="card map-card">
+                <div id="map"></div>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="card metric-card">
+                    <span class="metric-title">Дистанція</span>
+                    <span class="metric-value" id="detail-distance">0 км</span>
+                </div>
+                <div class="card metric-card">
+                    <span class="metric-title">Тривалість</span>
+                    <span class="metric-value" id="detail-duration">0 хв</span>
+                </div>
+                <div class="card metric-card">
+                    <span class="metric-title">Сер. Темп / Швидкість</span>
+                    <span class="metric-value" id="detail-pace">0</span>
+                </div>
+                <div class="card metric-card">
+                    <span class="metric-title">Набір висоти</span>
+                    <span class="metric-value" id="detail-elevation">0 м</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. ПРОФІЛЬ -->
+        <section id="screen-profile" class="screen">
+            <div class="card form-card">
+                <h2>Налаштування профілю</h2>
+                <div class="form-group">
+                    <label for="profile-username">Ім'я користувача</label>
+                    <input type="text" id="profile-username" placeholder="Введіть ім'я">
+                </div>
+                <div class="form-group">
+                    <label for="profile-email">Email</label>
+                    <input type="email" id="profile-email" disabled>
+                </div>
+                <div class="form-group">
+                    <label for="profile-goal">Тижнева ціль (км)</label>
+                    <input type="number" min="0" id="profile-goal" placeholder="Наприклад: 50">
+                </div>
+                <button class="btn btn-block" id="btn-save-profile">Зберегти зміни</button>
+                <hr style="margin: 20px 0; border: 0; border-top: 1px solid #e2e8f0;">
+                <button class="btn btn-danger btn-block" id="btn-logout">Вийти з акаунту</button>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
